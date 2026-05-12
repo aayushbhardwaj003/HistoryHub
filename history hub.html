@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChronoScope</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    .layout {
+      display: flex;
+      gap: 28px;
+      padding: 0 24px 80px;
+      align-items: flex-start;
+    }
+
+    .map-section {
+      width: 50%;
+      position: sticky;
+      top: 20px;
+    }
+
+    .events-section {
+      margin: 0 auto;
+      width: 70%;
+    }
+
+
+
+    .location-display {
+      padding: 18px 20px;
+      border-top: 1px solid rgba(201, 168, 76, 0.1);
+      color: var(--paper);
+      font-size: 0.9rem;
+    }
+
+    .location-label {
+      color: var(--gold);
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      opacity: 0.7;
+    }
+
+    .leaflet-container {
+      background: #101015;
+    }
+
+    @media (max-width: 1000px) {
+      .layout {
+        flex-direction: column;
+      }
+
+      .map-section,
+      .events-section {
+        width: 100%;
+      }
+
+      .map-section {
+        position: relative;
+        top: unset;
+      }
+
+      #map {
+        height: 450px;
+      }
+    }
+
+    :root {
+      --gold: #c9a84c;
+      --amber: #e8b84b;
+      --crimson: #9b1f3a;
+      --rust: #c0442a;
+      --teal: #1a6b6b;
+      --ink: #0e0e12;
+      --paper: #f5efe4;
+      --smoke: #1c1c24;
+      --mist: rgba(201, 168, 76, 0.08);
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    /* pornhub logo style */
+    .logo {
+      font-family: Arial, sans-serif;
+      font-weight: bold;
+      font-size: 4.5em;
+    }
+
+    .logo .part1 {
+      color: rgb(255, 255, 255);
+    }
+
+    .logo .part2 {
+      background-color: orange;
+      color: rgb(0, 0, 0);
+      padding: 0 8px;
+      border-radius: 4px;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--ink);
+      background-image:
+        radial-gradient(ellipse 80% 60% at 10% 0%, rgba(155, 31, 58, 0.28) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 90% 100%, rgba(26, 107, 107, 0.22) 0%, transparent 55%),
+        radial-gradient(ellipse 40% 40% at 50% 50%, rgba(201, 168, 76, 0.06) 0%, transparent 70%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+      font-family: 'Gelasio', Serif;
+      color: var(--paper);
+      overflow-x: hidden;
+    }
+
+    /* ── Decorative top bar ── */
+    .top-bar {
+      height: 3px;
+      background: linear-gradient(90deg, var(--crimson), var(--gold), var(--teal), var(--gold), var(--crimson));
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      padding: 64px 24px 40px;
+    }
+
+    header::after {
+      content: '';
+      display: block;
+      margin: 32px auto 0;
+      width: 120px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    }
+
+    .wordmark {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.8rem, 7vw, 5rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--amber) 0%, var(--paper) 45%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+
+    .tagline {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.75;
+    }
+
+    /* ── Control Panel ── */
+    .control-panel {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      padding: 0 24px 56px;
+
+    }
+
+    .date-wrap {
+      position: relative;
+    }
+
+    .date-wrap label {
+      position: absolute;
+      top: -20px;
+      left: 4px;
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.6;
+    }
+
+    input[type="date"] {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(201, 168, 76, 0.3);
+      border-radius: 6px;
+      color: var(--paper);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      padding: 13px 18px;
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s;
+      cursor: pointer;
+      color-scheme: dark;
+    }
+
+    input[type="date"]:focus,
+    input[type="date"]:hover {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.12);
+    }
+
+    .btn-fetch {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: linear-gradient(135deg, var(--crimson), #6b1228);
+      border: 1px solid rgba(201, 168, 76, 0.25);
+      border-radius: 6px;
+      color: var(--paper);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 14px 28px;
+      transition: transform 0.18s, box-shadow 0.18s, opacity 0.18s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-fetch::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(232, 184, 75, 0.15), transparent);
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    .btn-fetch:hover::before {
+      opacity: 1;
+    }
+
+    .btn-fetch:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(155, 31, 58, 0.4);
+    }
+
+    .btn-fetch:active {
+      transform: translateY(0);
+    }
+
+    .btn-fetch:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-icon {
+      font-size: 1.1rem;
+    }
+
+    /* ── Results ── */
+    #results {
+      padding: 0 24px 80px;
+      width: 1000px;
+      margin: 0 auto;
+    }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .results-date-badge {
+      font-family: 'Gelasio', serif;
+      font-style: italic;
+      font-size: 1.35rem;
+      color: var(--amber);
+    }
+
+    .results-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(201, 168, 76, 0.4), transparent);
+    }
+
+    .results-count {
+      font-size: 0.72rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.55;
+    }
+
+    /* ── Loader ── */
+    .loader {
+      text-align: center;
+      padding: 64px 0;
+    }
+
+    .loader-ring {
+      display: inline-block;
+      width: 44px;
+      height: 44px;
+      border: 3px solid rgba(201, 168, 76, 0.15);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    .loader-text {
+      margin-top: 14px;
+      font-size: 0.78rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.5;
+    }
+
+    /* ── Event cards ── */
+    .events-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .event-card {
+      display: grid;
+      grid-template-columns: 80px 1fr;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(201, 168, 76, 0.12);
+      background: rgba(255, 255, 255, 0.025);
+      backdrop-filter: blur(6px);
+      cursor: pointer;
+      transition: transform 0.22s, border-color 0.22s, box-shadow 0.22s;
+      animation: fadeUp 0.45s ease both;
+    }
+
+    .event-card:hover {
+      transform: translateX(6px);
+      border-color: rgba(201, 168, 76, 0.4);
+      box-shadow: -4px 0 0 var(--gold), 0 10px 36px rgba(0, 0, 0, 0.4);
+    }
+
+    .event-card[data-cat="wars"] {
+      --strip: var(--crimson);
+    }
+
+    .event-card[data-cat="science"] {
+      --strip: var(--teal);
+    }
+
+    .event-card[data-cat="politics"] {
+      --strip: #4a3b8c;
+    }
+
+    .event-card[data-cat="sports"] {
+      --strip: #1f4f9b;
+    }
+
+    .event-card[data-cat="culture"] {
+      --strip: #8c5a1f;
+    }
+
+    .event-card[data-cat="default"] {
+      --strip: #2a4a3a;
+    }
+
+    .event-year-col {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: var(--strip, #1e2a20);
+      padding: 20px 10px;
+      position: relative;
+    }
+
+    .event-year-col::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 20%;
+      height: 60%;
+      width: 1px;
+      background: linear-gradient(to bottom, transparent, rgba(201, 168, 76, 0.25), transparent);
+    }
+
+    .event-year {
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      font-size: 1.35rem;
+      color: var(--paper);
+      line-height: 1;
+    }
+
+    .event-era {
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: rgba(245, 239, 228, 0.45);
+      margin-top: 4px;
+    }
+
+    .event-body {
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .event-text {
+      font-size: 1rem;
+      line-height: 1.65;
+      color: rgba(245, 239, 228, 0.85);
+    }
+
+    .event-hint {
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .event-card:hover .event-hint {
+      opacity: 0.6;
+    }
+
+    /* ── Empty / error ── */
+    .state-msg {
+      text-align: center;
+      padding: 64px 24px;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .state-msg .state-icon {
+      font-size: 2.8rem;
+      opacity: 0.35;
+      margin-bottom: 14px;
+    }
+
+    .state-msg p {
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      color: rgba(245, 239, 228, 0.4);
+      text-transform: uppercase;
+    }
+
+    select,
+    #searchInput {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(201, 168, 76, 0.3);
+      border-radius: 6px;
+      color: var(--paper);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1.1rem;
+      padding: 13.5px 14px;
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    select:focus,
+    select:hover,
+    #searchInput:focus,
+    #searchInput:hover {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.12);
+    }
+
+    #searchInput {
+      width: 240px;
+    }
+
+    /* ════════════════════════════════
+       DETAIL OVERLAY
+    ════════════════════════════════ */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 8, 12, 0.82);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .overlay-backdrop.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .detail-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(980px, 100vw);
+      height: 100vh;
+      background: #13131a;
+      background-image:
+        radial-gradient(ellipse 70% 40% at 100% 0%, rgba(155, 31, 58, 0.18) 0%, transparent 55%),
+        radial-gradient(ellipse 50% 40% at 0% 100%, rgba(26, 107, 107, 0.14) 0%, transparent 55%);
+      border-left: 1px solid rgba(201, 168, 76, 0.18);
+      z-index: 101;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: hidden;
+    }
+
+    .detail-panel.open {
+      transform: translateX(0);
+    }
+
+    /* Panel top colour strip */
+    .detail-strip {
+      height: 3px;
+      flex-shrink: 0;
+      background: linear-gradient(90deg, var(--crimson), var(--gold), var(--teal));
+      transition: background 0.4s;
+    }
+
+    /* Close button */
+    .detail-close {
+      position: absolute;
+      top: 12px;
+      right: 7px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(201, 168, 76, 0.25);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--paper);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, border-color 0.2s;
+      z-index: 10;
+    }
+
+    .detail-close:hover {
+      background: rgba(155, 31, 58, 0.3);
+      border-color: var(--crimson);
+    }
+
+    /* Scrollable body */
+    .detail-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 44px 40px 60px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(201, 168, 76, 0.25) transparent;
+    }
+
+    .detail-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .detail-scroll::-webkit-scrollbar-thumb {
+      background: rgba(201, 168, 76, 0.25);
+      border-radius: 2px;
+    }
+
+    /* Hero image */
+    .detail-hero {
+      float: right;
+      min-width: 35%;
+      width: auto;
+      height: auto;
+      max-height: 500px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin: 0 0 20px 28px;
+      /* space to the left and below */
+      border: 1px solid rgba(201, 168, 76, 0.15);
+      display: none;
+    }
+
+    .detail-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 44px 40px 60px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(201, 168, 76, 0.25) transparent;
+    }
+
+    .detail-scroll::after {
+      content: '';
+      display: table;
+      clear: both;
+    }
+
+    .detail-hero.visible {
+      display: block;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    /* Year badge */
+    .detail-year-badge {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .detail-year-num {
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      font-size: 3.2rem;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--amber), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .detail-year-era {
+      font-size: 0.75rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.55;
+    }
+
+    /* Title */
+    .detail-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--paper);
+      margin-bottom: 6px;
+    }
+
+    .detail-description {
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.55;
+      margin-bottom: 22px;
+    }
+
+    /* Divider */
+    .detail-divider {
+      height: 1px;
+      background: linear-gradient(90deg, rgba(201, 168, 76, 0.3), transparent);
+      margin: 22px 0;
+    }
+
+    /* Summary event text */
+    .detail-event-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.55;
+      margin-bottom: 8px;
+    }
+
+    .detail-event-text {
+      font-size: 1.05rem;
+      line-height: 1.7;
+      color: rgba(245, 239, 228, 0.9);
+      font-style: italic;
+      border-left: 2px solid var(--gold);
+      padding-left: 16px;
+      margin-bottom: 0;
+    }
+
+    /* Wikipedia extract */
+    .detail-extract-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.55;
+      margin-bottom: 12px;
+    }
+
+    .detail-extract {
+      font-size: 0.94rem;
+      line-height: 1.78;
+      color: rgba(245, 239, 228, 0.78);
+    }
+
+    .detail-extract p+p {
+      margin-top: 12px;
+    }
+
+    /* Footer link */
+    .detail-wiki-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 28px;
+      padding: 11px 20px;
+      border: 1px solid rgba(201, 168, 76, 0.3);
+      border-radius: 6px;
+      background: rgba(201, 168, 76, 0.06);
+      color: var(--amber);
+      text-decoration: none;
+      font-size: 0.8rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .detail-wiki-link:hover {
+      background: rgba(201, 168, 76, 0.14);
+      border-color: var(--gold);
+    }
+
+    /* Detail loader */
+    .detail-loader {
+      text-align: center;
+      padding: 80px 0;
+    }
+
+    .detail-loader .loader-ring {
+      display: inline-block;
+    }
+
+    /* No-detail fallback */
+    .detail-no-wiki {
+      font-size: 0.82rem;
+      color: rgba(245, 239, 228, 0.35);
+      font-style: italic;
+      margin-top: 12px;
+    }
+
+    /* ── Stagger ── */
+    .event-card:nth-child(1) {
+      animation-delay: 0.04s;
+    }
+
+    .event-card:nth-child(2) {
+      animation-delay: 0.08s;
+    }
+
+    .event-card:nth-child(3) {
+      animation-delay: 0.12s;
+    }
+
+    .event-card:nth-child(4) {
+      animation-delay: 0.16s;
+    }
+
+    .event-card:nth-child(5) {
+      animation-delay: 0.20s;
+    }
+
+    .event-card:nth-child(6) {
+      animation-delay: 0.24s;
+    }
+
+    .event-card:nth-child(7) {
+      animation-delay: 0.28s;
+    }
+
+    .event-card:nth-child(8) {
+      animation-delay: 0.32s;
+    }
+
+    .event-card:nth-child(9) {
+      animation-delay: 0.36s;
+    }
+
+    .event-card:nth-child(10) {
+      animation-delay: 0.40s;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
+      color: rgba(201, 168, 76, 0.25);
+      text-transform: uppercase;
+      border-top: 1px solid rgba(201, 168, 76, 0.08);
+    }
+
+    /* ── Animations ── */
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* category filter */
+    #categoryFilter {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(201, 168, 76, 0.3);
+      border-radius: 6px;
+      color: var(--paper);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1.1rem;
+      padding: 15.5px 25px;
+      outline: none;
+      appearance: none;
+
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='white' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 5l6 6 6-6'/%3E%3C/svg%3E");
+
+      background-repeat: no-repeat;
+      background-position: right 6px center;
+      background-size: 14px;
+    }
+
+    #categoryFilter option {
+      background: #111;
+      color: var(--paper);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="top-bar"></div>
+
+  <header>
+    <div class="logo">
+      <span class="part1">History</span>
+      <span class="part2">hub</span>
+    </div>
+    <div class="tagline">From the annals of history</div>
+  </header>
+
+
+  <div class="control-panel">
+    <div class="date-wrap">
+      <label for="datePicker">Select date</label>
+      <input type="date" id="datePicker" />
+    </div>
+
+    <button class="btn-fetch" onclick="getEvents()" id="fetchBtn">
+      <span class="btn-icon">⧗</span> Unveil History
+    </button>
+
+    <select id="categoryFilter" onchange="applyFilters()">
+      <option value="all">All Categories</option>
+      <option value="politics">Politics</option>
+      <option value="science">Science</option>
+      <option value="wars">Wars</option>
+      <option value="sports">Sports</option>
+      <option value="culture">Culture</option>
+    </select>
+
+    <input type="text" id="searchInput" placeholder="Search events..." oninput="applyFilters()" />
+  </div>
+
+
+  <div class="events-section">
+    <div id="results"></div>
+  </div>
+  </div>
+  <footer>ChronoScope &mdash; History across every horizon</footer>
+
+  <!-- ══ Detail overlay ══ -->
+  <div class="overlay-backdrop" id="backdrop" onclick="closeDetail()"></div>
+  <div class="detail-panel" id="detailPanel">
+    <div class="detail-strip" id="detailStrip"></div>
+    <button class="detail-close" onclick="closeDetail()">✕</button>
+    <div class="detail-scroll" id="detailScroll">
+      <!-- filled dynamically -->
+    </div>
+  </div>
+
+  <script>
+    /* ══ Helpers ══ */
+    const monthNames = ["January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"];
+    const ordinal = n => {
+      const s = ["th", "st", "nd", "rd"], v = n % 100;
+      return n + (s[(v - 20) % 10] || s[v] || s[0]);
+    };
+
+    function categorise(text) {
+      const t = (text || '').toLowerCase();
+
+      // Wars
+      if (/war|battle|army|troops|killed|bombed|attack|conflict|siege|revolution|invasion|military|navy/.test(t)) {
+        return 'wars';
+      }
+
+      // Science
+      if (/discov|invent|scientif|launch|space|astronaut|nuclear|theory|publish|research|physics|chemistry|biology|technology|experiment/.test(t)) {
+        return 'science';
+      }
+
+      // Politics
+      if (/president|prime minister|parliament|treaty|elect|government|constitution|signed|declared|independence|senate|law|king|queen/.test(t)) {
+        return 'politics';
+      }
+
+      // Sports
+      if (/football|soccer|olympic|cricket|tennis|championship|fifa|athlete|tournament|world cup|nba|sports/.test(t)) {
+        return 'sports';
+      }
+
+      // Culture
+      if (/film|music|art|culture|literature|novel|poet|movie|festival|theatre|painting|actor|actress/.test(t)) {
+        return 'culture';
+      }
+
+      return 'default';
+    }
+
+    const catStrip = {
+      wars: 'linear-gradient(90deg,#9b1f3a,#c9a84c,#1a6b6b)',
+      science: 'linear-gradient(90deg,#1a6b6b,#c9a84c,#9b1f3a)',
+      politics: 'linear-gradient(90deg,#4a3b8c,#c9a84c,#1a6b6b)',
+      sports: 'linear-gradient(90deg,#1f4f9b,#c9a84c,#1a6b6b)',
+      culture: 'linear-gradient(90deg,#8c5a1f,#c9a84c,#9b1f3a)',
+      default: 'linear-gradient(90deg,#2a4a3a,#c9a84c,#9b1f3a)',
+    };
+
+    function era(year) {
+      const y = parseInt(year);
+      if (isNaN(y)) return '';
+      if (y < 0) return 'BC';
+      if (y < 500) return 'Ancient';
+      if (y < 1500) return 'Medieval';
+      if (y < 1800) return 'Early Modern';
+      if (y < 1900) return '19th C.';
+      if (y < 2000) return '20th C.';
+      return '21st C.';
+    }
+
+    /* ══ Events fetch ══ */
+    let eventsStore = [];   // keep full data for detail lookup
+
+    async function getEvents() {
+      const dateValue = document.getElementById('datePicker').value;
+      if (!dateValue) { showState('📅', 'Please select a date first'); return; }
+
+      const date = new Date(dateValue);
+      const day = date.getDate();
+      const month = date.getMonth() + 1;
+      const label = `${ordinal(day)} ${monthNames[month - 1]}`;
+
+      const btn = document.getElementById('fetchBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="btn-icon">⧖</span> Consulting the annals…';
+
+      document.getElementById('results').innerHTML = `
+        <div class="loader">
+          <div class="loader-ring"></div>
+          <p class="loader-text">Traversing centuries</p>
+        </div>`;
+
+      try {
+        const res = await fetch(`http://localhost:5000/events?month=${month}&day=${day}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        eventsStore = await res.json();
+        renderEvents(eventsStore, label);
+      } catch (err) {
+        showState('⚠', `Could not reach the server.<br><small style="opacity:.5">${err.message}</small>`);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span class="btn-icon">⧗</span> Unveil History';
+      }
+    }
+
+    function renderEvents(data, label) {
+      const container = document.getElementById('results');
+      if (!data || data.length === 0) {
+        showState('📜', 'No recorded events found for this date'); return;
+      }
+      const sorted = [...data].sort((a, b) => parseInt(a.year) - parseInt(b.year));
+
+      container.innerHTML = `
+        <div class="results-header">
+          <span class="results-date-badge">${label}</span>
+          <div class="results-line"></div>
+          <span class="results-count">${sorted.length} event${sorted.length !== 1 ? 's' : ''}</span>
+        </div>
+        <div class="events-grid" id="eventsGrid"></div>`;
+
+      const grid = document.getElementById('eventsGrid');
+      sorted.forEach((event, i) => {
+        const cat = categorise(event.text);
+        const card = document.createElement('div');
+        card.className = 'event-card';
+        card.dataset.cat = cat;
+        card.dataset.idx = i;
+        card.innerHTML = `
+          <div class="event-year-col">
+            <span class="event-year">${event.year || '?'}</span>
+            <span class="event-era">${era(event.year)}</span>
+          </div>
+          <div class="event-body">
+            <p class="event-text">${event.text || ''}</p>
+            <span class="event-hint">↗ Read full story</span>
+          </div>`;
+        card.addEventListener('click', () => openDetail(event, cat));
+        grid.appendChild(card);
+      });
+    }
+
+    function applyFilters() {
+      const category = document.getElementById('categoryFilter').value;
+      const keyword = document.getElementById('searchInput').value.toLowerCase();
+
+      const cards = document.querySelectorAll('.event-card');
+
+      cards.forEach(card => {
+        const text = card.querySelector('.event-text').innerText.toLowerCase();
+        const cat = card.dataset.cat;
+
+        const categoryMatch = category === 'all' || category === cat;
+        const keywordMatch = text.includes(keyword);
+
+        card.style.display = (categoryMatch && keywordMatch)
+          ? 'grid'
+          : 'none';
+      });
+    }
+
+    function showState(icon, msg) {
+      document.getElementById('results').innerHTML = `
+        <div class="state-msg">
+          <div class="state-icon">${icon}</div>
+          <p>${msg}</p>
+        </div>`;
+    }
+
+    /* ══ Detail panel ══ */
+    function openDetail(event, cat) {
+      const panel = document.getElementById('detailPanel');
+      const backdrop = document.getElementById('backdrop');
+      const strip = document.getElementById('detailStrip');
+      const scroll = document.getElementById('detailScroll');
+
+      strip.style.background = catStrip[cat] || catStrip.default;
+
+      // Show skeleton while loading
+      scroll.innerHTML = `
+        <div class="detail-loader">
+          <div class="loader-ring"></div>
+          <p class="loader-text" style="margin-top:14px">Summoning records…</p>
+        </div>`;
+
+      panel.classList.add('open');
+      backdrop.classList.add('open');
+      document.body.style.overflow = 'hidden';
+
+      // Fetch detail from backend
+      if (event.pageSlug) {
+        fetch(`http://localhost:5000/detail?slug=${encodeURIComponent(event.pageSlug)}`)
+          .then(r => r.ok ? r.json() : Promise.reject(r.status))
+          .then(detail => renderDetail(scroll, event, detail, cat))
+          .catch(() => renderDetail(scroll, event, null, cat));
+      } else {
+        renderDetail(scroll, event, null, cat);
+      }
+    }
+
+    function renderDetail(scroll, event, detail, cat) {
+      const thumbnail = (detail && detail.thumbnail) || event.thumbnail;
+      const title = detail ? detail.title : 'Historical Event';
+      const desc = detail ? detail.description : null;
+      const extract = detail ? detail.extract : null;
+      const pageUrl = detail ? detail.pageUrl : null;
+
+      // Split extract into paragraphs
+      let extractHtml = '';
+      if (extract) {
+        extractHtml = extract
+          .split('\n')
+          .filter(p => p.trim())
+          .map(p => `<p>${p}</p>`)
+          .join('');
+      }
+
+      scroll.innerHTML = `
+        ${thumbnail
+          ? `<img class="detail-hero visible" src="${thumbnail}" alt="${title}" />`
+          : ''}
+
+        <div class="detail-year-badge">
+          <span class="detail-year-num">${event.year || '?'}</span>
+          <span class="detail-year-era">${era(event.year)}</span>
+        </div>
+
+        <h1 class="detail-title">${title}</h1>
+        ${desc ? `<p class="detail-description">${desc}</p>` : ''}
+
+        <div class="detail-divider"></div>
+
+        <p class="detail-event-label">On this day</p>
+        <p class="detail-event-text">${event.text || ''}</p>
+
+        ${extractHtml ? `
+          <div class="detail-divider"></div>
+          <p class="detail-extract-label">From the historical record</p>
+          <div class="detail-extract">${extractHtml}</div>
+        ` : `<p class="detail-no-wiki">No extended Wikipedia record found for this event.</p>`}
+
+        ${pageUrl ? `
+          <a class="detail-wiki-link" href="${pageUrl}" target="_blank" rel="noopener">
+            ↗ Read full Wikipedia article
+          </a>
+        ` : ''}
+      `;
+    }
+
+    function closeDetail() {
+      document.getElementById('detailPanel').classList.remove('open');
+      document.getElementById('backdrop').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    // Close on Escape key
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+
+    // Auto-load today's history on page open
+    window.addEventListener('load', () => {
+      const today = new Date();
+
+      // Format as YYYY-MM-DD for input[type="date"]
+      const formatted =
+        today.getFullYear() + '-' +
+        String(today.getMonth() + 1).padStart(2, '0') + '-' +
+        String(today.getDate()).padStart(2, '0');
+
+      document.getElementById('datePicker').value = formatted;
+
+      getEvents();
+    });
+  </script>
+</body>
+
+</html>

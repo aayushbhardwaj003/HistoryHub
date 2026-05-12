@@ -1,0 +1,7 @@
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+npm init -y
+
+npm install express axios cors
+
+node server.js
